@@ -32,6 +32,10 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor"))
 import makefun_bars
 
+# Guardrail constants (bps = basis points of equity): CAP_BPS is the hard
+# 25% per-symbol cap from the kit, SLEEVE_BPS the small rotating sleeve that
+# keeps trade count above the >=8-trade guardrail, and NO_CHURN_BPS the band
+# below which a kept position is left alone to avoid paying fees on churn.
 REBALANCE_EVERY = 12
 TOP_N = 3
 CAP_BPS = 2500
@@ -142,6 +146,9 @@ def on_batch(state, batch):
         return []
     if max((len(v) for v in closes_by_symbol.values()), default=0) < MIN_HISTORY:
         return []
+    # Rebalance point: compute the breadth-scaled target, send sells first,
+    # and queue the buys for the next bar (sell proceeds cannot fund
+    # same-reply buys in this harness, so the two sides never mix).
     target = _target(state)
     sells = _sell_orders(state, target)
     if sells:
